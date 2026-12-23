@@ -166,6 +166,11 @@ export const SurveiMapPage = () => {
             item.no_meter ? ` · Meter: ${item.no_meter}` : ""
           }</div>
           <div style="color:#334155;margin-top:4px;">${item.alamat}</div>
+          ${
+            item.alamat_tikor
+              ? `<div style="color:#0f766e;font-size:11px;margin-top:3px;">Lokasi Tikor: ${item.alamat_tikor}</div>`
+              : ""
+          }
           <div style="color:#475569;margin-top:4px;">Tarif/Daya: <strong>${item.tarif || "-"}</strong> / ${formatDaya(
             item.daya
           )}</div>

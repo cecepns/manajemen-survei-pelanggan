@@ -155,6 +155,8 @@ export const PetugasHomePage = () => {
 
   const [coords, setCoords] = useState({ latitude: null, longitude: null, accuracy: null });
   const [locating, setLocating] = useState(false);
+  const [alamatTikor, setAlamatTikor] = useState("");
+  const [loadingAlamatTikor, setLoadingAlamatTikor] = useState(false);
   const [fotoMeter, setFotoMeter] = useState(null);
   const [fotoRumah, setFotoRumah] = useState(null);
   const [fotoTambahan, setFotoTambahan] = useState(null);
@@ -174,13 +176,32 @@ export const PetugasHomePage = () => {
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(7));
+        const lon = Number(pos.coords.longitude.toFixed(7));
         setCoords({
-          latitude: Number(pos.coords.latitude.toFixed(7)),
-          longitude: Number(pos.coords.longitude.toFixed(7)),
+          latitude: lat,
+          longitude: lon,
           accuracy: Math.round(pos.coords.accuracy),
         });
         setLocating(false);
+
+        if (navigator.onLine) {
+          setLoadingAlamatTikor(true);
+          try {
+            const res = await request({
+              url: API_ENDPOINTS.WILAYAH.REVERSE,
+              params: { lat, lon },
+            });
+            if (res?.data?.alamat_tikor) {
+              setAlamatTikor(res.data.alamat_tikor);
+            }
+          } catch {
+            // Silent fallback if reverse geocoding fails
+          } finally {
+            setLoadingAlamatTikor(false);
+          }
+        }
       },
       () => {
         setLocating(false);
@@ -236,6 +257,7 @@ export const PetugasHomePage = () => {
     fd.append("latitude", String(payload.latitude));
     fd.append("longitude", String(payload.longitude));
     if (payload.akurasi_gps) fd.append("akurasi_gps", String(payload.akurasi_gps));
+    if (payload.alamat_tikor) fd.append("alamat_tikor", payload.alamat_tikor);
     if (payload.keterangan) fd.append("keterangan", payload.keterangan);
     fd.append("surveyed_at", payload.surveyed_at);
     if (payload.foto_meter) fd.append("foto_meter", payload.foto_meter, "foto_meter.jpg");
@@ -304,6 +326,7 @@ export const PetugasHomePage = () => {
     setSelectedOption(null);
     setIsNewCustomer(false);
     setNewCustomer(INITIAL_NEW_CUSTOMER);
+    setAlamatTikor("");
     setFotoMeter(null);
     setFotoRumah(null);
     setFotoTambahan(null);
@@ -353,6 +376,7 @@ export const PetugasHomePage = () => {
       latitude: coords.latitude,
       longitude: coords.longitude,
       akurasi_gps: coords.accuracy,
+      alamat_tikor: alamatTikor.trim(),
       keterangan: keterangan.trim(),
       surveyed_at: new Date().toISOString(),
       foto_meter: fotoMeter,
@@ -595,6 +619,25 @@ export const PetugasHomePage = () => {
             <RefreshCw className={`w-3.5 h-3.5 ${locating ? "animate-spin" : ""}`} />
             GPS
           </button>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Alamat Otomatis dari Tikor (Read-Only)
+          </label>
+          <textarea
+            rows={2}
+            value={alamatTikor}
+            readOnly
+            placeholder={
+              loadingAlamatTikor
+                ? "Mengambil detail alamat dari koordinat..."
+                : isOnline
+                ? "Otomatis terisi dari titik koordinat GPS"
+                : "Mode offline: alamat otomatis tersedia saat online"
+            }
+            className="w-full p-2.5 text-xs bg-slate-100 border border-slate-200 rounded-xl text-slate-600 cursor-not-allowed focus:outline-none"
+          />
         </div>
 
         {/* 3 Photos */}

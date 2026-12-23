@@ -145,6 +145,7 @@ export const MonitoringSurveiPage = () => {
         Latitude: Number(row.latitude),
         Longitude: Number(row.longitude),
         "Link Maps": `https://maps.google.com/?q=${row.latitude},${row.longitude}`,
+        "Alamat Tikor": row.alamat_tikor || "-",
         "Akurasi GPS (m)": row.akurasi_gps || "-",
         Keterangan: row.keterangan || "-",
         "Verifikasi Admin": row.is_verified ? "Terverifikasi" : "Belum Verifikasi",
@@ -552,6 +553,10 @@ export const MonitoringSurveiPage = () => {
                     {detailItem.latitude}, {detailItem.longitude}
                   </a>
                 </p>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="text-slate-500">Alamat Otomatis dari Tikor</span>
+                <p className="text-slate-800 mt-0.5">{detailItem.alamat_tikor || "-"}</p>
               </div>
               <div className="sm:col-span-2">
                 <span className="text-slate-500">Keterangan</span>

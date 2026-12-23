@@ -47,6 +47,7 @@ export const EditSurveiModal = ({ isOpen, onClose, initialData, onSuccess }) => 
     daya: 900,
     latitude: "",
     longitude: "",
+    alamat_tikor: "",
     keterangan: "",
   });
   const [fotos, setFotos] = useState({ foto_meter: null, foto_rumah: null, foto_tambahan: null });
@@ -71,6 +72,7 @@ export const EditSurveiModal = ({ isOpen, onClose, initialData, onSuccess }) => 
         daya: Number(initialData.daya) || 900,
         latitude: initialData.latitude ?? "",
         longitude: initialData.longitude ?? "",
+        alamat_tikor: initialData.alamat_tikor || "",
         keterangan: initialData.keterangan || "",
       });
       setFotos({ foto_meter: null, foto_rumah: null, foto_tambahan: null });
@@ -226,6 +228,16 @@ export const EditSurveiModal = ({ isOpen, onClose, initialData, onSuccess }) => 
               className="w-full h-10 px-3 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-primary-600"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Alamat Otomatis dari Tikor</label>
+          <textarea
+            rows={2}
+            value={form.alamat_tikor}
+            onChange={(e) => setForm((p) => ({ ...p, alamat_tikor: e.target.value }))}
+            className="w-full p-3 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-primary-600"
+          />
         </div>
 
         <div>

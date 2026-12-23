@@ -529,6 +529,38 @@ app.get("/api/wilayah/villages/:districtCode", authenticate, async (req, res) =>
   }
 });
 
+const reverseGeoCache = new Map();
+app.get("/api/wilayah/reverse", authenticate, async (req, res) => {
+  try {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) {
+      return res.status(400).json({ success: false, message: "Koordinat lat dan lon tidak valid." });
+    }
+    const cacheKey = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+    if (reverseGeoCache.has(cacheKey)) {
+      return res.json({ success: true, data: { alamat_tikor: reverseGeoCache.get(cacheKey) } });
+    }
+
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=id`;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "ManajemenSurveiLapangan/1.0",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Reverse geocoding error: ${response.status}`);
+    }
+    const json = await response.json();
+    const alamatTikor = cleanStr(json?.display_name) || "";
+    reverseGeoCache.set(cacheKey, alamatTikor);
+
+    res.json({ success: true, data: { alamat_tikor: alamatTikor } });
+  } catch (err) {
+    res.status(502).json({ success: false, message: "Gagal mengambil alamat dari koordinat.", error: err.message });
+  }
+});
+
 // ============================================================
 // PELANGGAN ROUTES (Master Database)
 // ============================================================
@@ -920,7 +952,7 @@ app.get("/api/survei/map", authenticate, async (req, res) => {
     const { whereClause, params } = buildSurveiFilters(req);
     const [rows] = await pool.query(
       `SELECT s.id, s.idpel, s.no_meter, s.nama, s.alamat, s.tarif, s.daya,
-              s.is_new_customer, s.latitude, s.longitude, s.akurasi_gps,
+              s.is_new_customer, s.latitude, s.longitude, s.akurasi_gps, s.alamat_tikor,
               s.foto_meter, s.foto_rumah, s.foto_tambahan, s.keterangan, s.surveyed_at,
               u.nama AS petugas_nama
        FROM survei s
@@ -1067,6 +1099,7 @@ app.post(
       const latitude = Number(req.body.latitude);
       const longitude = Number(req.body.longitude);
       const akurasi_gps = req.body.akurasi_gps ? Number(req.body.akurasi_gps) : null;
+      const alamat_tikor = cleanStr(req.body.alamat_tikor) || null;
       const keterangan = cleanStr(req.body.keterangan) || null;
       const surveyed_at = req.body.surveyed_at ? new Date(req.body.surveyed_at) : new Date();
 
@@ -1083,8 +1116,8 @@ app.post(
           provinsi_kode, provinsi_nama, kabupaten_kode, kabupaten_nama,
           kecamatan_kode, kecamatan_nama, desa_kode, desa_nama,
           alamat, tarif, daya,
-          latitude, longitude, akurasi_gps, foto_meter, foto_rumah, foto_tambahan, keterangan, client_uid, surveyed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          latitude, longitude, akurasi_gps, alamat_tikor, foto_meter, foto_rumah, foto_tambahan, keterangan, client_uid, surveyed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           is_new_customer ? null : pelanggan_id,
           req.user.id,
@@ -1106,6 +1139,7 @@ app.post(
           latitude,
           longitude,
           akurasi_gps,
+          alamat_tikor,
           foto_meter,
           foto_rumah,
           foto_tambahan,
@@ -1171,6 +1205,7 @@ app.put(
       const daya = req.body.daya ? parseInt(req.body.daya, 10) : null;
       const latitude = Number(req.body.latitude);
       const longitude = Number(req.body.longitude);
+      const alamat_tikor = cleanStr(req.body.alamat_tikor) || null;
       const keterangan = cleanStr(req.body.keterangan) || null;
 
       if (!idpel || !nama || !alamat) {
@@ -1190,7 +1225,7 @@ app.put(
           provinsi_kode = ?, provinsi_nama = ?, kabupaten_kode = ?, kabupaten_nama = ?,
           kecamatan_kode = ?, kecamatan_nama = ?, desa_kode = ?, desa_nama = ?,
           alamat = ?, tarif = ?, daya = ?,
-          latitude = ?, longitude = ?,
+          latitude = ?, longitude = ?, alamat_tikor = ?,
           foto_meter = ?, foto_rumah = ?, foto_tambahan = ?, keterangan = ?
          WHERE id = ?`,
         [
@@ -1198,7 +1233,7 @@ app.put(
           provinsi_kode, provinsi_nama, kabupaten_kode, kabupaten_nama,
           kecamatan_kode, kecamatan_nama, desa_kode, desa_nama,
           alamat, tarif, daya,
-          latitude, longitude,
+          latitude, longitude, alamat_tikor,
           foto_meter, foto_rumah, foto_tambahan, keterangan, id,
         ]
       );

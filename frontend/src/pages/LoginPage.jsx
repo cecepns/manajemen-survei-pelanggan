@@ -139,12 +139,6 @@ export const LoginPage = () => {
             {loading ? "Memproses..." : "Masuk Aplikasi"}
           </button>
         </form>
-
-        <div className="mt-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 space-y-1">
-          <p className="font-semibold text-slate-700">Akun Demo:</p>
-          <p>Admin: <code className="text-primary-700 font-medium">admin</code> / <code className="text-primary-700 font-medium">admin123</code></p>
-          <p>Petugas: <code className="text-primary-700 font-medium">petugas1</code> / <code className="text-primary-700 font-medium">petugas123</code></p>
-        </div>
       </div>
 
       {/* Floating PWA Install Button */}

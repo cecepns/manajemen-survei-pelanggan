@@ -85,6 +85,7 @@ CREATE TABLE `survei` (
   `latitude` DECIMAL(10, 7) NOT NULL,
   `longitude` DECIMAL(10, 7) NOT NULL,
   `akurasi_gps` DECIMAL(8, 2) NULL,
+  `alamat_tikor` TEXT NULL,
   `foto_meter` VARCHAR(255) NULL,
   `foto_rumah` VARCHAR(255) NULL,
   `foto_tambahan` VARCHAR(255) NULL,

@@ -48,6 +48,19 @@ export const VerifySurveiModal = ({ isOpen, onClose, initialData, onSuccess }) =
       size="sm"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {initialData && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase">Alamat Database / Manual</span>
+              <p className="text-slate-800 mt-0.5">{initialData.alamat || "-"}</p>
+            </div>
+            <div className="pt-2 border-t border-slate-200">
+              <span className="text-[11px] font-semibold text-teal-700 uppercase">Alamat Otomatis Tikor (GPS)</span>
+              <p className="text-slate-800 mt-0.5">{initialData.alamat_tikor || "-"}</p>
+            </div>
+          </div>
+        )}
+
         <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-teal-50/40 transition-colors">
           <input
             type="checkbox"
