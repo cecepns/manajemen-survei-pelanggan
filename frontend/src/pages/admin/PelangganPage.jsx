@@ -148,6 +148,27 @@ export const PelangganPage = () => {
     setPage(1);
   }, [debouncedSearch, tarifFilter, limit]);
 
+  const handleDeleteAll = () => {
+    confirmToast({
+      title: "Hapus Semua Database Pelanggan",
+      message: `Yakin ingin menghapus seluruh (${pagination.total.toLocaleString("id-ID")}) data master pelanggan? Data hasil survei yang sudah masuk tetap aman.`,
+      confirmText: "Ya, Hapus Semua",
+      onConfirm: async () => {
+        try {
+          const res = await request({
+            method: "DELETE",
+            url: API_ENDPOINTS.PELANGGAN.DELETE_ALL,
+          });
+          toast.success(res.message || "Seluruh database pelanggan berhasil dihapus.");
+          setPage(1);
+          fetchData();
+        } catch (err) {
+          toast.error(getErrorMessage(err));
+        }
+      },
+    });
+  };
+
   const handleDelete = (item) => {
     confirmToast({
       title: "Hapus Data Pelanggan",
@@ -182,6 +203,15 @@ export const PelangganPage = () => {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDeleteAll}
+            disabled={pagination.total === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl shadow-sm disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            Hapus Semua
+          </button>
           <button
             type="button"
             onClick={handleOpenDownloadModal}

@@ -16,6 +16,7 @@ export const API_ENDPOINTS = {
     OPTIONS: "/pelanggan/options",
     DOWNLOAD: "/pelanggan/download",
     IMPORT: "/pelanggan/import",
+    DELETE_ALL: "/pelanggan/all",
     DETAIL: (id) => `/pelanggan/${id}`,
   },
   SURVEI: {

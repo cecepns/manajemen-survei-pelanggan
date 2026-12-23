@@ -856,6 +856,19 @@ app.put("/api/pelanggan/:id", authenticate, requireAdmin, async (req, res) => {
   }
 });
 
+app.delete("/api/pelanggan/all", authenticate, requireAdmin, async (_req, res) => {
+  try {
+    const [result] = await pool.execute("DELETE FROM pelanggan");
+    res.json({
+      success: true,
+      message: `Seluruh database pelanggan (${result.affectedRows} data) berhasil dihapus.`,
+      data: { deletedCount: result.affectedRows },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Gagal menghapus seluruh database pelanggan.", error: err.message });
+  }
+});
+
 app.delete("/api/pelanggan/:id", authenticate, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
