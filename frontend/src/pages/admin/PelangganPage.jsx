@@ -11,8 +11,14 @@ import { AppSelect } from "@/components/common/AppSelect";
 import { Pagination } from "@/components/common/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
+import { Modal } from "@/components/common/Modal";
 import { PelangganModal } from "@/components/modals/PelangganModal";
 import { ImportPelangganModal } from "@/components/modals/ImportPelangganModal";
+
+const BATCH_LIMIT_OPTIONS = [
+  { value: 500, label: "500 data / file" },
+  { value: 1000, label: "1.000 data / file (Maks)" },
+];
 
 const TARIF_FILTER_OPTIONS = [
   { value: "", label: "Semua Tarif" },
@@ -36,21 +42,56 @@ export const PelangganPage = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadLimit, setDownloadLimit] = useState(BATCH_LIMIT_OPTIONS[0]);
+  const [downloadPage, setDownloadPage] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [downloading, setDownloading] = useState(false);
 
+  const totalDownloadPages = Math.max(
+    1,
+    Math.ceil((pagination.total || 0) / (downloadLimit?.value || 500))
+  );
+
+  const downloadPageOptions = Array.from({ length: totalDownloadPages }, (_, i) => {
+    const p = i + 1;
+    const perPage = downloadLimit?.value || 500;
+    const from = (p - 1) * perPage + 1;
+    const to = Math.min(p * perPage, pagination.total || p * perPage);
+    return {
+      value: p,
+      label: `Halaman ${p} (Data ${from.toLocaleString("id-ID")} - ${to.toLocaleString("id-ID")})`,
+    };
+  });
+
+  const handleOpenDownloadModal = () => {
+    setDownloadPage(downloadPageOptions[0] || { value: 1, label: "Halaman 1" });
+    setDownloadOpen(true);
+  };
+
   const handleDownloadDatabase = async () => {
+    const targetPage = downloadPage?.value || 1;
+    const targetLimit = downloadLimit?.value || 500;
     setDownloading(true);
     try {
-      const res = await request({ url: API_ENDPOINTS.PELANGGAN.DOWNLOAD });
+      const res = await request({
+        url: API_ENDPOINTS.PELANGGAN.DOWNLOAD,
+        params: {
+          page: targetPage,
+          limit: targetLimit,
+          search: debouncedSearch,
+          tarif: tarifFilter?.value || "",
+        },
+      });
       const list = res.data || [];
       if (!list.length) {
-        toast.error("Database pelanggan masih kosong.");
+        toast.error("Tidak ada data pelanggan pada halaman ini.");
         return;
       }
 
+      const startNo = (targetPage - 1) * targetLimit;
       const excelData = list.map((item, idx) => ({
-        No: idx + 1,
+        No: startNo + idx + 1,
         IDPEL: item.idpel,
         "NO METER": item.no_meter || "-",
         NAMA: item.nama,
@@ -66,8 +107,11 @@ export const PelangganPage = () => {
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(excelData);
       XLSX.utils.book_append_sheet(wb, ws, "Database_Pelanggan");
-      XLSX.writeFile(wb, `database_pelanggan_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      toast.success(`Berhasil mendownload ${list.length} data pelanggan.`);
+      XLSX.writeFile(
+        wb,
+        `database_pelanggan_hal_${targetPage}_${new Date().toISOString().slice(0, 10)}.xlsx`
+      );
+      toast.success(`Berhasil mendownload ${list.length} data pelanggan (Halaman ${targetPage}).`);
     } catch (err) {
       toast.error(getErrorMessage(err, "Gagal mendownload database pelanggan."));
     } finally {
@@ -140,12 +184,12 @@ export const PelangganPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleDownloadDatabase}
-            disabled={downloading}
+            onClick={handleOpenDownloadModal}
+            disabled={pagination.total === 0}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl shadow-sm disabled:opacity-60"
           >
             <Download className="w-4 h-4" />
-            {downloading ? "Mengunduh..." : "Download Excel"}
+            Download Excel
           </button>
           <button
             type="button"
@@ -301,6 +345,62 @@ export const PelangganPage = () => {
         onClose={() => setImportOpen(false)}
         onSuccess={fetchData}
       />
+      <Modal
+        isOpen={downloadOpen}
+        onClose={() => setDownloadOpen(false)}
+        title="Download Database Pelanggan (Excel)"
+        subtitle={`Total ${pagination.total.toLocaleString("id-ID")} data sesuai filter aktif (maks. 1.000 data per file)`}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Jumlah Data per File
+            </label>
+            <AppSelect
+              options={BATCH_LIMIT_OPTIONS}
+              value={downloadLimit}
+              onChange={(opt) => {
+                const nextLimit = opt || BATCH_LIMIT_OPTIONS[0];
+                setDownloadLimit(nextLimit);
+                setDownloadPage({ value: 1, label: `Halaman 1 (Data 1 - ${Math.min(nextLimit.value, pagination.total)})` });
+              }}
+              isSearchable={false}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Pilih Halaman / Bagian
+            </label>
+            <AppSelect
+              options={downloadPageOptions}
+              value={downloadPage}
+              onChange={setDownloadPage}
+              isSearchable={false}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDownloadOpen(false)}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadDatabase}
+              disabled={downloading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-60"
+            >
+              <Download className="w-4 h-4" />
+              {downloading ? "Mengunduh..." : "Download File"}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

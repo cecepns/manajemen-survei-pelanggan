@@ -542,31 +542,36 @@ app.get("/api/wilayah/reverse", authenticate, async (req, res) => {
       return res.json({ success: true, data: { alamat_tikor: reverseGeoCache.get(cacheKey) } });
     }
 
+    const arcgisUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=id&location=${lon},${lat}`;
     const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&zoom=18&accept-language=id`;
     const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`;
 
-    const [nomResult, bdcResult] = await Promise.allSettled([
+    const [arcResult, nomResult, bdcResult] = await Promise.allSettled([
+      fetch(arcgisUrl).then((r) => (r.ok ? r.json() : null)),
       fetch(nominatimUrl, { headers: { "User-Agent": "ManajemenSurveiLapangan/1.0" } }).then((r) =>
         r.ok ? r.json() : null
       ),
       fetch(bdcUrl).then((r) => (r.ok ? r.json() : null)),
     ]);
 
+    const arc = arcResult.status === "fulfilled" ? arcResult.value?.address || {} : {};
     const nom = nomResult.status === "fulfilled" ? nomResult.value : null;
     const bdc = bdcResult.status === "fulfilled" ? bdcResult.value : null;
     const addr = nom?.address || {};
 
-    const road = cleanStr(addr.road || addr.pedestrian || addr.path || addr.residential);
+    const road = cleanStr(addr.road || addr.pedestrian || addr.path || addr.residential || arc.Address);
     const hamlet = cleanStr(addr.hamlet || addr.neighbourhood || addr.quarter);
-    const village = cleanStr(addr.village || addr.suburb || bdc?.locality);
+    const village = cleanStr(addr.village || addr.suburb || arc.Neighborhood);
     const district = cleanStr(
       addr.city_district ||
         addr.district ||
-        bdc?.localityInfo?.administrative?.find((a) => a.adminLevel === 6 || a.adminLevel === 7)?.name
+        arc.City ||
+        bdc?.localityInfo?.administrative?.find((a) => a.adminLevel === 6 || a.adminLevel === 7)?.name ||
+        bdc?.locality
     );
-    const regency = cleanStr(addr.county || addr.city || addr.town || bdc?.city);
-    const province = cleanStr(addr.state || bdc?.principalSubdivision);
-    const postcode = cleanStr(addr.postcode || bdc?.postcode);
+    const regency = cleanStr(addr.county || addr.city || addr.town || arc.Subregion || bdc?.city);
+    const province = cleanStr(addr.state || arc.Region || bdc?.principalSubdivision);
+    const postcode = cleanStr(addr.postcode || arc.Postal || bdc?.postcode);
 
     const parts = [];
     for (const part of [road, hamlet, village, district, regency, province, postcode]) {
@@ -623,20 +628,53 @@ app.get("/api/pelanggan/options", authenticate, async (req, res) => {
   }
 });
 
-app.get("/api/pelanggan/download", authenticate, async (_req, res) => {
+app.get("/api/pelanggan/download", authenticate, async (req, res) => {
   try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const rawLimit = parseInt(req.query.limit, 10) || 500;
+    const limit = Math.min(1000, Math.max(1, rawLimit));
+    const offset = (page - 1) * limit;
+
+    const search = cleanStr(req.query.search);
+    const tarif = cleanStr(req.query.tarif);
+    const daya = cleanStr(req.query.daya);
+
+    const conditions = [];
+    const params = [];
+
+    if (search) {
+      conditions.push("(idpel LIKE ? OR no_meter LIKE ? OR nama LIKE ? OR alamat LIKE ?)");
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    if (tarif) {
+      conditions.push("tarif = ?");
+      params.push(tarif);
+    }
+    if (daya) {
+      conditions.push("daya = ?");
+      params.push(Number(daya));
+    }
+
+    const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+    const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM pelanggan ${whereClause}`, params);
+
     const [rows] = await pool.query(
       `SELECT id, idpel, no_meter, nama,
               provinsi_kode, provinsi_nama, kabupaten_kode, kabupaten_nama,
               kecamatan_kode, kecamatan_nama, desa_kode, desa_nama,
               alamat, tarif, daya, updated_at
-       FROM pelanggan ORDER BY idpel ASC`
+       FROM pelanggan ${whereClause}
+       ORDER BY idpel ASC
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
     );
+
     res.json({
       success: true,
       data: rows,
+      pagination: buildPaginationMeta(page, limit, total),
       meta: {
-        total: rows.length,
+        total,
         downloaded_at: new Date().toISOString(),
       },
     });

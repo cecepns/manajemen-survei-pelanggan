@@ -146,6 +146,7 @@ export const PetugasHomePage = () => {
 
   const [syncMeta, setSyncMeta] = useState(null);
   const [downloadingDb, setDownloadingDb] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState("");
   const [pendingList, setPendingList] = useState([]);
   const [syncingQueue, setSyncingQueue] = useState(false);
 
@@ -272,16 +273,32 @@ export const PetugasHomePage = () => {
       return;
     }
     setDownloadingDb(true);
+    setDownloadProgress("Memulai...");
     try {
-      const res = await request({ url: API_ENDPOINTS.PELANGGAN.DOWNLOAD });
-      const records = res.data || [];
-      await savePelangganOffline(records);
+      const allRecords = [];
+      let currentPage = 1;
+      let totalPages = 1;
+
+      do {
+        const res = await request({
+          url: API_ENDPOINTS.PELANGGAN.DOWNLOAD,
+          params: { page: currentPage, limit: 500 },
+        });
+        const chunk = res.data || [];
+        allRecords.push(...chunk);
+        totalPages = res.pagination?.totalPages || 1;
+        setDownloadProgress(`${currentPage}/${totalPages}`);
+        currentPage += 1;
+      } while (currentPage <= totalPages);
+
+      await savePelangganOffline(allRecords);
       await refreshLocalState();
-      toast.success(`Berhasil mengunduh ${records.length} data pelanggan untuk mode offline.`);
+      toast.success(`Berhasil mengunduh ${allRecords.length} data pelanggan untuk mode offline.`);
     } catch (err) {
       toast.error(getErrorMessage(err, "Gagal mengunduh database."));
     } finally {
       setDownloadingDb(false);
+      setDownloadProgress("");
     }
   };
 
@@ -489,7 +506,7 @@ export const PetugasHomePage = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-primary-700 text-white hover:bg-primary-800 rounded-xl disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
-            {downloadingDb ? "Mengunduh..." : "Download DB"}
+            {downloadingDb ? `Mengunduh (${downloadProgress})` : "Download DB"}
           </button>
         </div>
 
