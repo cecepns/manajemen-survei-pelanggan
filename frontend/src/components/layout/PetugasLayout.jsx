@@ -77,7 +77,7 @@ export const PetugasLayout = () => {
             }
           >
             <History className="w-5 h-5" />
-            <span>Riwayat &amp; Antrean</span>
+            <span>Riwayat</span>
           </NavLink>
         </div>
       </nav>

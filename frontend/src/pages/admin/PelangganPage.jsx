@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Database, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import * as XLSX from "xlsx";
+import { Database, Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { getErrorMessage, request } from "@/utils/request";
@@ -36,6 +37,43 @@ export const PelangganPage = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadDatabase = async () => {
+    setDownloading(true);
+    try {
+      const res = await request({ url: API_ENDPOINTS.PELANGGAN.DOWNLOAD });
+      const list = res.data || [];
+      if (!list.length) {
+        toast.error("Database pelanggan masih kosong.");
+        return;
+      }
+
+      const excelData = list.map((item, idx) => ({
+        No: idx + 1,
+        IDPEL: item.idpel,
+        "NO METER": item.no_meter || "-",
+        NAMA: item.nama,
+        PROVINSI: item.provinsi_nama || "-",
+        "KABUPATEN/KOTA": item.kabupaten_nama || "-",
+        KECAMATAN: item.kecamatan_nama || "-",
+        "DESA/KELURAHAN": item.desa_nama || "-",
+        ALAMAT: item.alamat,
+        TARIF: item.tarif || "-",
+        DAYA: item.daya || 0,
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(excelData);
+      XLSX.utils.book_append_sheet(wb, ws, "Database_Pelanggan");
+      XLSX.writeFile(wb, `database_pelanggan_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast.success(`Berhasil mendownload ${list.length} data pelanggan.`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Gagal mendownload database pelanggan."));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -100,6 +138,15 @@ export const PelangganPage = () => {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadDatabase}
+            disabled={downloading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl shadow-sm disabled:opacity-60"
+          >
+            <Download className="w-4 h-4" />
+            {downloading ? "Mengunduh..." : "Download Excel"}
+          </button>
           <button
             type="button"
             onClick={() => setImportOpen(true)}

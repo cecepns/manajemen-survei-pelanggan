@@ -25,7 +25,6 @@ import {
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { AppSelect } from "@/components/common/AppSelect";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { WilayahSelector } from "@/components/common/WilayahSelector";
 import { compressImage, formatFileSize } from "@/utils/imageCompressor";
 
 const TARIF_OPTIONS = [
@@ -543,11 +542,6 @@ export const PetugasHomePage = () => {
               value={newCustomer.nama}
               onChange={(e) => setNewCustomer((p) => ({ ...p, nama: e.target.value }))}
               className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-lg"
-            />
-            <WilayahSelector
-              value={newCustomer}
-              onChange={(updated) => setNewCustomer((p) => ({ ...p, ...updated }))}
-              disabled={!isOnline}
             />
             <textarea
               rows={2}
