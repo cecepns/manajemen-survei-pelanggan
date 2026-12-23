@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0f766e"/>
-  <path d="M256 108C189.726 108 136 161.726 136 228C136 312 256 412 256 412C256 412 376 312 376 228C376 161.726 322.274 108 256 108Z" stroke="white" stroke-width="28" stroke-linejoin="round"/>
-  <circle cx="256" cy="228" r="46" fill="#5eead4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="bgGrad512" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad512)"/>
+  <circle cx="256" cy="256" r="196" stroke="white" stroke-opacity="0.12" stroke-width="4"/>
+  <path d="M256 96C181.99 96 122 155.99 122 230C122 319.5 256 422 256 422C256 422 390 319.5 390 230C390 155.99 330.01 96 256 96Z" fill="white" fill-opacity="0.16" stroke="white" stroke-width="24" stroke-linejoin="round"/>
+  <circle cx="256" cy="224" r="64" fill="white"/>
+  <path d="M228 225L247 244L287 204" stroke="#0f766e" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

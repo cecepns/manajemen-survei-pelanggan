@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none">
-  <rect width="192" height="192" rx="44" fill="#0f766e"/>
-  <path d="M96 40C71.147 40 51 60.147 51 85C51 116.5 96 154 96 154C96 154 141 116.5 141 85C141 60.147 120.853 40 96 40Z" stroke="white" stroke-width="11" stroke-linejoin="round"/>
-  <circle cx="96" cy="85" r="18" fill="#5eead4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="bgGrad192" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bgGrad192)"/>
+  <circle cx="96" cy="96" r="74" stroke="white" stroke-opacity="0.12" stroke-width="2"/>
+  <path d="M96 36C68.386 36 46 58.386 46 86C46 119.5 96 158 96 158C96 158 146 119.5 146 86C146 58.386 123.614 36 96 36Z" fill="white" fill-opacity="0.16" stroke="white" stroke-width="9" stroke-linejoin="round"/>
+  <circle cx="96" cy="84" r="24" fill="white"/>
+  <path d="M85.5 84.5L92.5 91.5L107.5 76.5" stroke="#0f766e" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
