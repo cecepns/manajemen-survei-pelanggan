@@ -542,18 +542,43 @@ app.get("/api/wilayah/reverse", authenticate, async (req, res) => {
       return res.json({ success: true, data: { alamat_tikor: reverseGeoCache.get(cacheKey) } });
     }
 
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=id`;
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "ManajemenSurveiLapangan/1.0",
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Reverse geocoding error: ${response.status}`);
+    const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&zoom=18&accept-language=id`;
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`;
+
+    const [nomResult, bdcResult] = await Promise.allSettled([
+      fetch(nominatimUrl, { headers: { "User-Agent": "ManajemenSurveiLapangan/1.0" } }).then((r) =>
+        r.ok ? r.json() : null
+      ),
+      fetch(bdcUrl).then((r) => (r.ok ? r.json() : null)),
+    ]);
+
+    const nom = nomResult.status === "fulfilled" ? nomResult.value : null;
+    const bdc = bdcResult.status === "fulfilled" ? bdcResult.value : null;
+    const addr = nom?.address || {};
+
+    const road = cleanStr(addr.road || addr.pedestrian || addr.path || addr.residential);
+    const hamlet = cleanStr(addr.hamlet || addr.neighbourhood || addr.quarter);
+    const village = cleanStr(addr.village || addr.suburb || bdc?.locality);
+    const district = cleanStr(
+      addr.city_district ||
+        addr.district ||
+        bdc?.localityInfo?.administrative?.find((a) => a.adminLevel === 6 || a.adminLevel === 7)?.name
+    );
+    const regency = cleanStr(addr.county || addr.city || addr.town || bdc?.city);
+    const province = cleanStr(addr.state || bdc?.principalSubdivision);
+    const postcode = cleanStr(addr.postcode || bdc?.postcode);
+
+    const parts = [];
+    for (const part of [road, hamlet, village, district, regency, province, postcode]) {
+      if (part && !parts.some((p) => p.toLowerCase() === part.toLowerCase())) {
+        parts.push(part);
+      }
     }
-    const json = await response.json();
-    const alamatTikor = cleanStr(json?.display_name) || "";
-    reverseGeoCache.set(cacheKey, alamatTikor);
+
+    const alamatTikor = parts.length > 0 ? parts.join(", ") : cleanStr(nom?.display_name) || "";
+    if (alamatTikor) {
+      reverseGeoCache.set(cacheKey, alamatTikor);
+    }
 
     res.json({ success: true, data: { alamat_tikor: alamatTikor } });
   } catch (err) {

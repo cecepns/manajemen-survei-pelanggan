@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
@@ -157,6 +157,8 @@ export const PetugasHomePage = () => {
   const [locating, setLocating] = useState(false);
   const [alamatTikor, setAlamatTikor] = useState("");
   const [loadingAlamatTikor, setLoadingAlamatTikor] = useState(false);
+  const watchIdRef = useRef(null);
+  const gpsTimerRef = useRef(null);
   const [fotoMeter, setFotoMeter] = useState(null);
   const [fotoRumah, setFotoRumah] = useState(null);
   const [fotoTambahan, setFotoTambahan] = useState(null);
@@ -169,52 +171,100 @@ export const PetugasHomePage = () => {
     setPendingList(pending || []);
   }, []);
 
+  const stopGpsWatch = useCallback(() => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (gpsTimerRef.current) {
+      clearTimeout(gpsTimerRef.current);
+      gpsTimerRef.current = null;
+    }
+  }, []);
+
+  const fetchAlamatTikor = useCallback(async (lat, lon) => {
+    if (!navigator.onLine) return;
+    setLoadingAlamatTikor(true);
+    try {
+      const res = await request({
+        url: API_ENDPOINTS.WILAYAH.REVERSE,
+        params: { lat, lon },
+      });
+      if (res?.data?.alamat_tikor) {
+        setAlamatTikor(res.data.alamat_tikor);
+      }
+    } catch {
+      // Silent if reverse geocoding fails
+    } finally {
+      setLoadingAlamatTikor(false);
+    }
+  }, []);
+
   const captureGps = useCallback(() => {
     if (!navigator.geolocation) {
       toast.error("Perangkat tidak mendukung GPS.");
       return;
     }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(7));
-        const lon = Number(pos.coords.longitude.toFixed(7));
-        setCoords({
-          latitude: lat,
-          longitude: lon,
-          accuracy: Math.round(pos.coords.accuracy),
-        });
-        setLocating(false);
 
-        if (navigator.onLine) {
-          setLoadingAlamatTikor(true);
-          try {
-            const res = await request({
-              url: API_ENDPOINTS.WILAYAH.REVERSE,
-              params: { lat, lon },
-            });
-            if (res?.data?.alamat_tikor) {
-              setAlamatTikor(res.data.alamat_tikor);
-            }
-          } catch {
-            // Silent fallback if reverse geocoding fails
-          } finally {
-            setLoadingAlamatTikor(false);
-          }
+    stopGpsWatch();
+    setLocating(true);
+    let bestPos = null;
+
+    const finalizeBestPosition = () => {
+      stopGpsWatch();
+      setLocating(false);
+      if (!bestPos) {
+        toast.error("Gagal mendapatkan titik koordinat GPS. Pastikan izin lokasi aktif.");
+        return;
+      }
+      const lat = Number(bestPos.coords.latitude.toFixed(7));
+      const lon = Number(bestPos.coords.longitude.toFixed(7));
+      setCoords({
+        latitude: lat,
+        longitude: lon,
+        accuracy: Math.round(bestPos.coords.accuracy),
+      });
+      fetchAlamatTikor(lat, lon);
+    };
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!bestPos || pos.coords.accuracy < bestPos.coords.accuracy) {
+          bestPos = pos;
+          setCoords({
+            latitude: Number(pos.coords.latitude.toFixed(7)),
+            longitude: Number(pos.coords.longitude.toFixed(7)),
+            accuracy: Math.round(pos.coords.accuracy),
+          });
+        }
+        // Lock immediately once GPS achieves high precision (<= 25m)
+        if (pos.coords.accuracy <= 25) {
+          finalizeBestPosition();
         }
       },
       () => {
-        setLocating(false);
-        toast.error("Gagal mendapatkan titik koordinat GPS. Pastikan izin lokasi aktif.");
+        if (bestPos) {
+          finalizeBestPosition();
+        } else {
+          stopGpsWatch();
+          setLocating(false);
+          toast.error("Gagal mendapatkan titik koordinat GPS. Pastikan izin lokasi aktif.");
+        }
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
-  }, []);
+
+    // Wait up to 8 seconds for satellite lock, then use the most accurate fix
+    gpsTimerRef.current = setTimeout(() => {
+      finalizeBestPosition();
+    }, 8000);
+  }, [stopGpsWatch, fetchAlamatTikor]);
 
   useEffect(() => {
     refreshLocalState();
     captureGps();
-  }, [refreshLocalState, captureGps]);
+    return () => stopGpsWatch();
+  }, [refreshLocalState, captureGps, stopGpsWatch]);
 
   const handleDownloadDatabase = async () => {
     if (!isOnline) {
