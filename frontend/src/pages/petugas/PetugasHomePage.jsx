@@ -26,6 +26,7 @@ import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { AppSelect } from "@/components/common/AppSelect";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { WilayahSelector } from "@/components/common/WilayahSelector";
+import { compressImage, formatFileSize } from "@/utils/imageCompressor";
 
 const TARIF_OPTIONS = [
   { value: "R1", label: "R1" },
@@ -64,6 +65,7 @@ const INITIAL_NEW_CUSTOMER = {
 
 const PhotoSlot = ({ label, required, file, onChange, onClear }) => {
   const [preview, setPreview] = useState("");
+  const [compressing, setCompressing] = useState(false);
 
   useEffect(() => {
     if (!file) {
@@ -75,6 +77,23 @@ const PhotoSlot = ({ label, required, file, onChange, onClear }) => {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  const handleFileSelect = async (e) => {
+    const rawFile = e.target.files?.[0];
+    e.target.value = "";
+    if (!rawFile) return;
+
+    setCompressing(true);
+    try {
+      const compressed = await compressImage(rawFile);
+      onChange(compressed);
+    } catch {
+      toast.error("Gagal memproses gambar, menggunakan file asli.");
+      onChange(rawFile);
+    } finally {
+      setCompressing(false);
+    }
+  };
+
   return (
     <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/70">
       <div className="flex items-center justify-between mb-2">
@@ -82,13 +101,18 @@ const PhotoSlot = ({ label, required, file, onChange, onClear }) => {
           {label} {required && <span className="text-rose-500">*</span>}
         </span>
         {file && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="text-xs text-rose-600 hover:underline inline-flex items-center gap-0.5"
-          >
-            <X className="w-3.5 h-3.5" /> Hapus
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+              {formatFileSize(file.size)}
+            </span>
+            <button
+              type="button"
+              onClick={onClear}
+              className="text-xs text-rose-600 hover:underline inline-flex items-center gap-0.5"
+            >
+              <X className="w-3.5 h-3.5" /> Hapus
+            </button>
+          </div>
         )}
       </div>
 
@@ -101,12 +125,15 @@ const PhotoSlot = ({ label, required, file, onChange, onClear }) => {
       ) : (
         <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-slate-300 rounded-lg bg-white hover:border-primary-500 cursor-pointer transition-colors">
           <Camera className="w-6 h-6 text-slate-400 mb-1" />
-          <span className="text-xs font-medium text-slate-600">Ambil / Pilih Foto</span>
+          <span className="text-xs font-medium text-slate-600">
+            {compressing ? "Mengompres foto..." : "Ambil / Pilih Foto"}
+          </span>
           <input
             type="file"
             accept="image/*"
             capture="environment"
-            onChange={(e) => onChange(e.target.files?.[0] || null)}
+            disabled={compressing}
+            onChange={handleFileSelect}
             className="hidden"
           />
         </label>
