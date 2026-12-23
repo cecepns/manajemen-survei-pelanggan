@@ -940,9 +940,11 @@ app.get("/api/survei/export", authenticate, requireAdmin, async (req, res) => {
   try {
     const { whereClause, params } = buildSurveiFilters(req);
     const [rows] = await pool.query(
-      `SELECT s.*, u.nama AS petugas_nama, u.username AS petugas_username
+      `SELECT s.*, u.nama AS petugas_nama, u.username AS petugas_username,
+              v.nama AS verified_by_nama
        FROM survei s
        LEFT JOIN users u ON u.id = s.petugas_id
+       LEFT JOIN users v ON v.id = s.verified_by
        ${whereClause}
        ORDER BY s.surveyed_at DESC`,
       params
@@ -971,9 +973,11 @@ app.get("/api/survei", authenticate, async (req, res) => {
     const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM survei s ${whereClause}`, params);
 
     const [rows] = await pool.query(
-      `SELECT s.*, u.nama AS petugas_nama, u.username AS petugas_username
+      `SELECT s.*, u.nama AS petugas_nama, u.username AS petugas_username,
+              v.nama AS verified_by_nama
        FROM survei s
        LEFT JOIN users u ON u.id = s.petugas_id
+       LEFT JOIN users v ON v.id = s.verified_by
        ${whereClause}
        ORDER BY ${sortBy} ${sortOrder}
        LIMIT ? OFFSET ?`,
@@ -1212,6 +1216,36 @@ app.put(
     }
   }
 );
+
+app.put("/api/survei/:id/verify", authenticate, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const is_verified = req.body.is_verified ? 1 : 0;
+    const keterangan_admin = cleanStr(req.body.keterangan_admin) || null;
+
+    const [rows] = await pool.execute("SELECT id FROM survei WHERE id = ? LIMIT 1", [id]);
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: "Data survei tidak ditemukan." });
+    }
+
+    await pool.execute(
+      `UPDATE survei
+       SET is_verified = ?,
+           keterangan_admin = ?,
+           verified_by = ?,
+           verified_at = ?
+       WHERE id = ?`,
+      [is_verified, keterangan_admin, is_verified ? req.user.id : null, is_verified ? new Date() : null, id]
+    );
+
+    res.json({
+      success: true,
+      message: is_verified ? "Hasil survei berhasil diverifikasi." : "Verifikasi survei dibatalkan.",
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Gagal memverifikasi survei.", error: err.message });
+  }
+});
 
 app.delete("/api/survei/:id", authenticate, requireAdmin, async (req, res) => {
   try {

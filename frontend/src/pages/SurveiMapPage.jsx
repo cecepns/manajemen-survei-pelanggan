@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { Map as MapIcon, RefreshCw, RotateCcw, Search } from "lucide-react";
+import { Map as MapIcon, RefreshCw, RotateCcw } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
-import { useDebounce } from "@/hooks/useDebounce";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { getErrorMessage, request } from "@/utils/request";
 import { formatDateParam, formatDateTime, formatDaya, getUploadUrl } from "@/utils/formatters";
@@ -38,12 +37,12 @@ export const SurveiMapPage = () => {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersLayerRef = useRef(null);
+  const markersByIdRef = useRef(new Map());
 
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search, 350);
+  const [selectedSurvey, setSelectedSurvey] = useState(null);
   const [petugasFilter, setPetugasFilter] = useState(null);
   const [typeFilter, setTypeFilter] = useState(TYPE_OPTIONS[0]);
   const [startDate, setStartDate] = useState(null);
@@ -61,13 +60,34 @@ export const SurveiMapPage = () => {
     }
   };
 
+  const loadSurveyOptions = async (inputValue) => {
+    try {
+      const res = await request({
+        url: API_ENDPOINTS.SURVEI.MAP,
+        params: {
+          search: inputValue,
+          petugas_id: isAdmin ? petugasFilter?.value || "" : "",
+          is_new_customer: typeFilter?.value ?? "",
+          start_date: formatDateParam(startDate),
+          end_date: formatDateParam(endDate),
+        },
+      });
+      return (res.data || []).slice(0, 30).map((item) => ({
+        value: item.id,
+        label: `${item.idpel} — ${item.nama}${item.no_meter ? ` (Meter: ${item.no_meter})` : ""}`,
+        item,
+      }));
+    } catch {
+      return [];
+    }
+  };
+
   const fetchPoints = useCallback(async () => {
     setLoading(true);
     try {
       const res = await request({
         url: API_ENDPOINTS.SURVEI.MAP,
         params: {
-          search: debouncedSearch,
           petugas_id: isAdmin ? petugasFilter?.value || "" : "",
           is_new_customer: typeFilter?.value ?? "",
           start_date: formatDateParam(startDate),
@@ -80,7 +100,7 @@ export const SurveiMapPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, isAdmin, petugasFilter, typeFilter, startDate, endDate]);
+  }, [isAdmin, petugasFilter, typeFilter, startDate, endDate]);
 
   useEffect(() => {
     fetchPoints();
@@ -108,6 +128,7 @@ export const SurveiMapPage = () => {
       map.remove();
       mapInstanceRef.current = null;
       markersLayerRef.current = null;
+      markersByIdRef.current.clear();
     };
   }, []);
 
@@ -118,6 +139,7 @@ export const SurveiMapPage = () => {
     if (!map || !layerGroup) return;
 
     layerGroup.clearLayers();
+    markersByIdRef.current.clear();
     const validBounds = [];
 
     points.forEach((item) => {
@@ -165,18 +187,50 @@ export const SurveiMapPage = () => {
 
       marker.bindPopup(popupHtml);
       marker.addTo(layerGroup);
+      markersByIdRef.current.set(item.id, marker);
     });
 
-    if (validBounds.length > 0) {
+    if (validBounds.length > 0 && !selectedSurvey) {
       map.fitBounds(validBounds, { padding: [40, 40], maxZoom: 16 });
     }
-  }, [points]);
+  }, [points, selectedSurvey]);
+
+  // Focus map when user selects a customer from react-select
+  const handleSelectCustomer = (option) => {
+    setSelectedSurvey(option);
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (!option?.item) {
+      const allLatLngs = points
+        .map((p) => [Number(p.latitude), Number(p.longitude)])
+        .filter(([lat, lng]) => !Number.isNaN(lat) && !Number.isNaN(lng));
+      if (allLatLngs.length > 0) {
+        map.fitBounds(allLatLngs, { padding: [40, 40], maxZoom: 16 });
+      }
+      return;
+    }
+
+    const lat = Number(option.item.latitude);
+    const lng = Number(option.item.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+    map.flyTo([lat, lng], 17, { duration: 0.8 });
+    const marker = markersByIdRef.current.get(option.item.id);
+    if (marker) {
+      setTimeout(() => marker.openPopup(), 350);
+    }
+  };
 
   const hasFilters =
-    Boolean(search) || Boolean(petugasFilter) || Boolean(typeFilter?.value) || Boolean(startDate) || Boolean(endDate);
+    Boolean(selectedSurvey) ||
+    Boolean(petugasFilter) ||
+    Boolean(typeFilter?.value) ||
+    Boolean(startDate) ||
+    Boolean(endDate);
 
   const resetFilters = () => {
-    setSearch("");
+    setSelectedSurvey(null);
     setPetugasFilter(null);
     setTypeFilter(TYPE_OPTIONS[0]);
     setStartDate(null);
@@ -220,16 +274,14 @@ export const SurveiMapPage = () => {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 space-y-2.5">
           <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdmin ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-2.5`}>
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari IDPEL / Nama..."
-                className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-primary-600"
-              />
-            </div>
+            <AppSelect
+              async
+              loadOptions={loadSurveyOptions}
+              value={selectedSurvey}
+              onChange={handleSelectCustomer}
+              placeholder="Cari IDPEL / Nama (API)..."
+              isClearable
+            />
 
             {isAdmin && (
               <AppSelect

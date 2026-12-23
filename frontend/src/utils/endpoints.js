@@ -24,6 +24,7 @@ export const API_ENDPOINTS = {
     STATS: "/survei/stats",
     EXPORT: "/survei/export",
     DETAIL: (id) => `/survei/${id}`,
+    VERIFY: (id) => `/survei/${id}/verify`,
   },
   WILAYAH: {
     PROVINCES: "/wilayah/provinces",

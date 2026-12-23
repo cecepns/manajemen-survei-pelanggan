@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import {
+  CheckCircle2,
   ClipboardCheck,
+  Clock,
   Download,
   Eye,
   Image as ImageIcon,
@@ -26,6 +28,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { ImageLightbox } from "@/components/common/ImageLightbox";
 import { Modal } from "@/components/common/Modal";
 import { EditSurveiModal } from "@/components/modals/EditSurveiModal";
+import { VerifySurveiModal } from "@/components/modals/VerifySurveiModal";
 
 const CUSTOMER_TYPE_OPTIONS = [
   { value: "", label: "Semua Sumber Data" },
@@ -51,6 +54,7 @@ export const MonitoringSurveiPage = () => {
   const [lightbox, setLightbox] = useState({ url: "", title: "" });
   const [detailItem, setDetailItem] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
+  const [verifyItem, setVerifyItem] = useState(null);
 
   const loadPetugasOptions = async (inputValue) => {
     try {
@@ -135,10 +139,6 @@ export const MonitoringSurveiPage = () => {
         IDPEL: row.idpel,
         "No Meter": row.no_meter || "-",
         Nama: row.nama,
-        Provinsi: row.provinsi_nama || "-",
-        "Kabupaten/Kota": row.kabupaten_nama || "-",
-        Kecamatan: row.kecamatan_nama || "-",
-        "Desa/Kelurahan": row.desa_nama || "-",
         Alamat: row.alamat,
         Tarif: row.tarif || "-",
         Daya: row.daya || 0,
@@ -147,6 +147,8 @@ export const MonitoringSurveiPage = () => {
         "Link Maps": `https://maps.google.com/?q=${row.latitude},${row.longitude}`,
         "Akurasi GPS (m)": row.akurasi_gps || "-",
         Keterangan: row.keterangan || "-",
+        "Verifikasi Admin": row.is_verified ? "Terverifikasi" : "Belum Verifikasi",
+        "Keterangan Admin": row.keterangan_admin || "-",
         "Foto Meter": row.foto_meter ? getUploadUrl(row.foto_meter) : "-",
         "Foto Rumah": row.foto_rumah ? getUploadUrl(row.foto_rumah) : "-",
         "Foto Tambahan": row.foto_tambahan ? getUploadUrl(row.foto_tambahan) : "-",
@@ -296,6 +298,7 @@ export const MonitoringSurveiPage = () => {
                   <th className="px-4 py-3.5 whitespace-nowrap">Titik Koordinat</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Foto</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Keterangan</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Verifikasi Admin</th>
                   <th className="px-4 py-3.5 whitespace-nowrap text-right">Aksi</th>
                 </tr>
               </thead>
@@ -401,8 +404,46 @@ export const MonitoringSurveiPage = () => {
                         </p>
                       </td>
 
+                      <td className="px-4 py-3.5 min-w-[170px] max-w-[220px]">
+                        <button
+                          type="button"
+                          onClick={() => setVerifyItem(item)}
+                          className="text-left group"
+                          title="Klik untuk ubah verifikasi admin"
+                        >
+                          {item.is_verified ? (
+                            <StatusBadge variant="success">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Terverifikasi
+                            </StatusBadge>
+                          ) : (
+                            <StatusBadge variant="neutral">
+                              <Clock className="w-3.5 h-3.5" />
+                              Belum Verifikasi
+                            </StatusBadge>
+                          )}
+                          {item.keterangan_admin && (
+                            <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 group-hover:text-slate-700">
+                              {item.keterangan_admin}
+                            </p>
+                          )}
+                        </button>
+                      </td>
+
                       <td className="px-4 py-3.5 whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setVerifyItem(item)}
+                            className={`p-1.5 rounded-lg transition-colors ${
+                              item.is_verified
+                                ? "text-emerald-600 bg-emerald-50 hover:bg-emerald-100"
+                                : "text-slate-500 hover:text-emerald-700 hover:bg-emerald-50"
+                            }`}
+                            title="Verifikasi Admin"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => setDetailItem(item)}
@@ -559,6 +600,12 @@ export const MonitoringSurveiPage = () => {
         isOpen={!!editingItem}
         onClose={() => setEditingItem(null)}
         initialData={editingItem}
+        onSuccess={fetchData}
+      />
+      <VerifySurveiModal
+        isOpen={!!verifyItem}
+        onClose={() => setVerifyItem(null)}
+        initialData={verifyItem}
         onSuccess={fetchData}
       />
     </div>
