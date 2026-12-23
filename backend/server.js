@@ -915,6 +915,27 @@ app.get("/api/survei/stats", authenticate, async (req, res) => {
   }
 });
 
+app.get("/api/survei/map", authenticate, async (req, res) => {
+  try {
+    const { whereClause, params } = buildSurveiFilters(req);
+    const [rows] = await pool.query(
+      `SELECT s.id, s.idpel, s.no_meter, s.nama, s.alamat, s.tarif, s.daya,
+              s.is_new_customer, s.latitude, s.longitude, s.akurasi_gps,
+              s.foto_meter, s.foto_rumah, s.foto_tambahan, s.keterangan, s.surveyed_at,
+              u.nama AS petugas_nama
+       FROM survei s
+       LEFT JOIN users u ON u.id = s.petugas_id
+       ${whereClause}
+       ORDER BY s.surveyed_at DESC
+       LIMIT 1000`,
+      params
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Gagal memuat data peta survei.", error: err.message });
+  }
+});
+
 app.get("/api/survei/export", authenticate, requireAdmin, async (req, res) => {
   try {
     const { whereClause, params } = buildSurveiFilters(req);
@@ -1100,6 +1121,94 @@ app.post(
       removeUploadedFile(foto_rumah);
       removeUploadedFile(foto_tambahan);
       res.status(400).json({ success: false, message: err.message || "Gagal menyimpan survei." });
+    }
+  }
+);
+
+app.put(
+  "/api/survei/:id",
+  authenticate,
+  requireAdmin,
+  uploadSurveyPhotos.fields([
+    { name: "foto_meter", maxCount: 1 },
+    { name: "foto_rumah", maxCount: 1 },
+    { name: "foto_tambahan", maxCount: 1 },
+  ]),
+  async (req, res) => {
+    const files = req.files || {};
+    const newFotoMeter = files.foto_meter?.[0]?.filename || null;
+    const newFotoRumah = files.foto_rumah?.[0]?.filename || null;
+    const newFotoTambahan = files.foto_tambahan?.[0]?.filename || null;
+
+    try {
+      const id = Number(req.params.id);
+      const [existingRows] = await pool.execute("SELECT * FROM survei WHERE id = ? LIMIT 1", [id]);
+      if (!existingRows.length) {
+        removeUploadedFile(newFotoMeter);
+        removeUploadedFile(newFotoRumah);
+        removeUploadedFile(newFotoTambahan);
+        return res.status(404).json({ success: false, message: "Data survei tidak ditemukan." });
+      }
+      const existing = existingRows[0];
+
+      const idpel = cleanStr(req.body.idpel);
+      const no_meter = cleanStr(req.body.no_meter) || null;
+      const nama = cleanStr(req.body.nama);
+      const provinsi_kode = cleanStr(req.body.provinsi_kode) || null;
+      const provinsi_nama = cleanStr(req.body.provinsi_nama) || null;
+      const kabupaten_kode = cleanStr(req.body.kabupaten_kode) || null;
+      const kabupaten_nama = cleanStr(req.body.kabupaten_nama) || null;
+      const kecamatan_kode = cleanStr(req.body.kecamatan_kode) || null;
+      const kecamatan_nama = cleanStr(req.body.kecamatan_nama) || null;
+      const desa_kode = cleanStr(req.body.desa_kode) || null;
+      const desa_nama = cleanStr(req.body.desa_nama) || null;
+      const alamat = cleanStr(req.body.alamat);
+      const tarif = cleanStr(req.body.tarif) || null;
+      const daya = req.body.daya ? parseInt(req.body.daya, 10) : null;
+      const latitude = Number(req.body.latitude);
+      const longitude = Number(req.body.longitude);
+      const keterangan = cleanStr(req.body.keterangan) || null;
+
+      if (!idpel || !nama || !alamat) {
+        throw new Error("IDPEL, Nama, dan Alamat wajib diisi.");
+      }
+      if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
+        throw new Error("Titik koordinat (Latitude & Longitude) wajib valid.");
+      }
+
+      const foto_meter = newFotoMeter || existing.foto_meter;
+      const foto_rumah = newFotoRumah || existing.foto_rumah;
+      const foto_tambahan = newFotoTambahan || existing.foto_tambahan;
+
+      await pool.execute(
+        `UPDATE survei SET
+          idpel = ?, no_meter = ?, nama = ?,
+          provinsi_kode = ?, provinsi_nama = ?, kabupaten_kode = ?, kabupaten_nama = ?,
+          kecamatan_kode = ?, kecamatan_nama = ?, desa_kode = ?, desa_nama = ?,
+          alamat = ?, tarif = ?, daya = ?,
+          latitude = ?, longitude = ?,
+          foto_meter = ?, foto_rumah = ?, foto_tambahan = ?, keterangan = ?
+         WHERE id = ?`,
+        [
+          idpel, no_meter, nama,
+          provinsi_kode, provinsi_nama, kabupaten_kode, kabupaten_nama,
+          kecamatan_kode, kecamatan_nama, desa_kode, desa_nama,
+          alamat, tarif, daya,
+          latitude, longitude,
+          foto_meter, foto_rumah, foto_tambahan, keterangan, id,
+        ]
+      );
+
+      if (newFotoMeter && existing.foto_meter) removeUploadedFile(existing.foto_meter);
+      if (newFotoRumah && existing.foto_rumah) removeUploadedFile(existing.foto_rumah);
+      if (newFotoTambahan && existing.foto_tambahan) removeUploadedFile(existing.foto_tambahan);
+
+      res.json({ success: true, message: "Hasil survei berhasil diperbarui." });
+    } catch (err) {
+      removeUploadedFile(newFotoMeter);
+      removeUploadedFile(newFotoRumah);
+      removeUploadedFile(newFotoTambahan);
+      res.status(400).json({ success: false, message: err.message || "Gagal memperbarui hasil survei." });
     }
   }
 );

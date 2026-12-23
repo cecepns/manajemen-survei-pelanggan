@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, History, LogOut, MapPin, Wifi, WifiOff } from "lucide-react";
+import { ClipboardList, History, LogOut, Map as MapIcon, MapPin, Wifi, WifiOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import toast from "react-hot-toast";
@@ -55,7 +55,7 @@ export const PetugasLayout = () => {
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg">
-        <div className="max-w-2xl mx-auto grid grid-cols-2 h-16">
+        <div className="max-w-2xl mx-auto grid grid-cols-3 h-16">
           <NavLink
             to="/petugas"
             end
@@ -67,6 +67,17 @@ export const PetugasLayout = () => {
           >
             <ClipboardList className="w-5 h-5" />
             <span>Survei</span>
+          </NavLink>
+          <NavLink
+            to="/petugas/peta"
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+                isActive ? "text-primary-700" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            <MapIcon className="w-5 h-5" />
+            <span>Peta</span>
           </NavLink>
           <NavLink
             to="/petugas/riwayat"

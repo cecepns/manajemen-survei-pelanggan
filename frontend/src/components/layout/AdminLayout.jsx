@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Map as MapIcon,
   MapPin,
   UserCircle2,
 } from "lucide-react";
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/pelanggan", label: "Database Pelanggan", icon: Database },
   { to: "/admin/monitoring", label: "Monitoring Survei", icon: ClipboardCheck },
+  { to: "/admin/peta", label: "Peta Survei", icon: MapIcon },
   { to: "/admin/users", label: "Manajemen User", icon: Users },
 ];
 
@@ -28,6 +30,7 @@ const PAGE_TITLES = {
   "/admin": "Dashboard Overview",
   "/admin/pelanggan": "Master Database Pelanggan",
   "/admin/monitoring": "Monitoring Hasil Survei",
+  "/admin/peta": "Peta Pemetaan Survei",
   "/admin/users": "Manajemen User & Akses",
 };
 

@@ -6,6 +6,7 @@ import {
   Eye,
   Image as ImageIcon,
   MapPin,
+  Pencil,
   RotateCcw,
   Search,
   Trash2,
@@ -24,6 +25,7 @@ import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { ImageLightbox } from "@/components/common/ImageLightbox";
 import { Modal } from "@/components/common/Modal";
+import { EditSurveiModal } from "@/components/modals/EditSurveiModal";
 
 const CUSTOMER_TYPE_OPTIONS = [
   { value: "", label: "Semua Sumber Data" },
@@ -48,6 +50,7 @@ export const MonitoringSurveiPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [lightbox, setLightbox] = useState({ url: "", title: "" });
   const [detailItem, setDetailItem] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
 
   const loadPetugasOptions = async (inputValue) => {
     try {
@@ -410,6 +413,14 @@ export const MonitoringSurveiPage = () => {
                           </button>
                           <button
                             type="button"
+                            onClick={() => setEditingItem(item)}
+                            className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="Edit Hasil Survei"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleDelete(item)}
                             className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             title="Hapus"
@@ -543,6 +554,12 @@ export const MonitoringSurveiPage = () => {
         imageUrl={lightbox.url}
         title={lightbox.title}
         onClose={() => setLightbox({ url: "", title: "" })}
+      />
+      <EditSurveiModal
+        isOpen={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        initialData={editingItem}
+        onSuccess={fetchData}
       />
     </div>
   );

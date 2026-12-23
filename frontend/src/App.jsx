@@ -10,6 +10,7 @@ import { MonitoringSurveiPage } from "@/pages/admin/MonitoringSurveiPage";
 import { UsersPage } from "@/pages/admin/UsersPage";
 import { PetugasHomePage } from "@/pages/petugas/PetugasHomePage";
 import { PetugasHistoryPage } from "@/pages/petugas/PetugasHistoryPage";
+import { SurveiMapPage } from "@/pages/SurveiMapPage";
 
 const ProtectedRoute = ({ allowedRoles, children }) => {
   const { user } = useAuth();
@@ -47,6 +48,7 @@ export default function App() {
             <Route index element={<AdminDashboardPage />} />
             <Route path="pelanggan" element={<PelangganPage />} />
             <Route path="monitoring" element={<MonitoringSurveiPage />} />
+            <Route path="peta" element={<SurveiMapPage />} />
             <Route path="users" element={<UsersPage />} />
           </Route>
 
@@ -60,6 +62,7 @@ export default function App() {
             }
           >
             <Route index element={<PetugasHomePage />} />
+            <Route path="peta" element={<SurveiMapPage />} />
             <Route path="riwayat" element={<PetugasHistoryPage />} />
           </Route>
 

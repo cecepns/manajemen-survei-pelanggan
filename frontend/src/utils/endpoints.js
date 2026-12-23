@@ -20,6 +20,7 @@ export const API_ENDPOINTS = {
   },
   SURVEI: {
     LIST: "/survei",
+    MAP: "/survei/map",
     STATS: "/survei/stats",
     EXPORT: "/survei/export",
     DETAIL: (id) => `/survei/${id}`,
